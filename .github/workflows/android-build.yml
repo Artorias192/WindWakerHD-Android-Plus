@@ -15,6 +15,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,14 +29,21 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install build tools
+      - name: Install system tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build python3
-          sdkmanager "platforms;android-36" "ndk;27.2.12479018" "cmake;3.31.0"
+          sudo apt-get install -y ninja-build python3 git
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          chmod +x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install \
+            "platform-tools" \
+            "platforms;android-36" \
+            "ndk;27.2.12479018" \
+            "cmake;3.31.0"
 
       - name: Build LLVM
         run: |
@@ -41,6 +52,7 @@ jobs:
 
       - name: Build test APK
         run: |
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
           cd android
           bash ./gradlew --no-daemon assembleDebug -PwwhdDeviceRecomp -PwwhdTestId
 
@@ -50,4 +62,3 @@ jobs:
           name: WindWaker-Android-Test
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          
